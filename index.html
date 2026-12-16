@@ -72,6 +72,16 @@ dialog .big img,dialog .big canvas{display:block;width:100%;height:auto}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:650;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60;max-width:92vw}
 #toast.on{opacity:1}
 .foot{font-size:12px;color:var(--mute);margin:24px 0 8px}
+.aptc{margin-bottom:28px;padding-bottom:8px}
+.aptc + .aptc{border-top:3px solid var(--acc);padding-top:14px}
+.aptc .sum{margin:0 0 16px}
+.multibar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--acc2);border-radius:12px;padding:10px 12px;margin-bottom:14px;position:sticky;top:68px;z-index:5}
+.multibar a[data-jump]{font-weight:800;color:var(--acc);text-decoration:none;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:2px 10px}
+.multibar .sp{flex:1}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border:1px solid var(--line);background:var(--card);border-radius:10px;font-weight:650;color:var(--ink)}
+a.btn.sm{min-height:34px;padding:4px 10px;font-size:14px}
+a.notam{border-color:var(--mag);color:var(--mag)}
+@media(max-width:600px){.multibar{position:static}}
 .sum{background:var(--panel);border-radius:14px;padding:14px;margin-top:16px}
 .sum h3{font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px;margin:0 0 10px}
 .sum h3 .sp{flex:1}
@@ -103,7 +113,7 @@ dialog .big img,dialog .big canvas{display:block;width:100%;height:auto}
   <div><div class="brand">Airport <span>Lookup</span></div><div class="ed" id="ed"></div></div>
   <div class="search">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="ID, name or city — e.g. MHR, Mather, Sacramento" aria-label="Search airport" aria-controls="sug" aria-autocomplete="list">
+    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="ID, name or city — several: KMHR, KMOD" aria-label="Search airport" aria-controls="sug" aria-autocomplete="list">
     <div class="sug" id="sug" role="listbox" hidden></div>
   </div>
 </div></header>
@@ -142,60 +152,78 @@ function byId(id) { id = norm(id); return APTS.find(a => a.id === id) || APTS.fi
   $('banner').innerHTML = today >= j.exp ? `<div class="banner e">This Chart Supplement edition expired on ${fmtD(j.exp)}. Use the current edition.</div>` : today < j.eff ? `<div class="banner e">This edition is not effective until ${fmtD(j.eff)}.</div>` : '';
   let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
   renderPacket();
-  if (h && byId(h)) show(byId(h)); else renderEmpty();
+  const hl = h ? fromHash(h) : null; if (hl) show(hl); else renderEmpty();
 }).catch(() => { $('view').innerHTML = '<p class="empty">Could not load the airport index.</p>'; });
 function dgLab(a) { const v = [...new Set(a.dg.map(d => d[1]))]; return v.map(x => typeof x === 'number' ? 'p.' + x : x).join(', '); }
 function fmtD(s) { const d = new Date(s + 'T12:00:00'); return d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }); }
 
 /* ---------- search ---------- */
+// "KMHR, KMOD" / "MHR MOD" -> list of airports (only when every token is an airport ID)
+function multi(q) {
+  const t = String(q || '').split(/[\s,、，;\/]+/).map(x => x.trim()).filter(Boolean);
+  if (t.length < 2) return null;
+  const l = t.map(byId);
+  return l.every(Boolean) ? [...new Map(l.map(a => [a.id, a])).values()] : null;
+}
+function fromHash(h) { const m = multi(h); return m || (byId(h) ? [byId(h)] : null); }
 let sel = 0, hits = [];
 function search(q) {
   q = norm(q); if (!q) return [];
   const sc = (a) => a.id === q || a.lid === q || a.id === 'K' + q ? 0 : a.lid.startsWith(q) || a.id.startsWith(q) ? 1 : norm(a.name).startsWith(q) || norm(a.city).startsWith(q) ? 2 : q.split(' ').every(w => a.key.includes(w)) ? 3 : 9;
   return APTS.map(a => [sc(a), a]).filter(x => x[0] < 9).sort((x, y) => x[0] - y[0] || x[1].lid.localeCompare(y[1].lid)).slice(0, 12).map(x => x[1]);
 }
+let multiHit = null;
 function drawSug() {
   const box = $('sug');
+  if (multiHit) { box.innerHTML = `<div role="option" id="s0" class="on" data-multi="1" aria-selected="true"><b>${multiHit.length}</b><span>Show ${esc(multiHit.map(a => a.lid).join(', '))}</span><span></span></div>`; box.hidden = false; return; }
   if (!hits.length) { box.hidden = true; return; }
   box.innerHTML = hits.map((a, i) => `<div role="option" id="s${i}" class="${i === sel ? 'on' : ''}" data-i="${i}" aria-selected="${i === sel}"><b>${esc(a.lid)}</b><span>${esc(title(a.name))}${a.city ? ` <small>· ${esc(title(a.city))}</small>` : ''}</span><span>${a.dg.length ? '<span class="chipst" title="Airport Diagram available">AD</span> ' : ''}<span class="chipst">${a.st}</span></span></div>`).join('');
   box.hidden = false; $('q').setAttribute('aria-activedescendant', 's' + sel);
 }
-$('q').addEventListener('input', () => { if (!IDX) return; hits = search($('q').value); sel = 0; drawSug(); });
+$('q').addEventListener('input', () => { if (!IDX) return; multiHit = multi($('q').value); hits = multiHit ? [] : search($('q').value); sel = 0; drawSug(); });
 $('q').addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, hits.length - 1); drawSug(); e.preventDefault(); }
   else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); drawSug(); e.preventDefault(); }
-  else if (e.key === 'Enter') { const a = hits[sel] || byId($('q').value); if (a) pick(a); else toast('No airport found'); e.preventDefault(); }
+  else if (e.key === 'Enter') { if (multiHit) { pick(multiHit); e.preventDefault(); return; } const a = hits[sel] || byId($('q').value); if (a) pick(a); else toast('No airport found — separate several IDs with commas, e.g. KMHR, KMOD'); e.preventDefault(); }
   else if (e.key === 'Escape') { $('sug').hidden = true; }
 });
-$('sug').addEventListener('mousedown', (e) => { const d = e.target.closest('[data-i]'); if (d) { e.preventDefault(); pick(hits[+d.dataset.i]); } });
+$('sug').addEventListener('mousedown', (e) => { if (e.target.closest('[data-multi]') && multiHit) { e.preventDefault(); pick(multiHit); return; } const d = e.target.closest('[data-i]'); if (d) { e.preventDefault(); pick(hits[+d.dataset.i]); } });
 document.addEventListener('click', (e) => { if (!e.target.closest('.search')) $('sug').hidden = true; });
-function pick(a) { $('q').value = ''; hits = []; $('sug').hidden = true; $('q').blur(); show(a); }
+function pick(a) { $('q').value = ''; hits = []; multiHit = null; $('sug').hidden = true; $('q').blur(); show(a); }
 
 /* ---------- view ---------- */
 function renderEmpty() {
   const rc = recent.map(byId).filter(Boolean);
-  $('view').innerHTML = `<div class="empty"><p><b>Search an airport</b> to see its Chart Supplement entry and Airport Diagram.</p>${rc.length ? `<p class="small">Recent</p><div class="recent">${rc.map(a => `<button class="sm" data-go="${esc(a.id)}">${esc(a.lid)}</button>`).join('')}</div>` : ''}</div>`;
+  $('view').innerHTML = `<div class="empty"><p><b>Search an airport</b> — or several at once, separated by commas (e.g. <b>KMHR, KMOD</b>).</p>${rc.length ? `<p class="small">Recent</p><div class="recent">${rc.map(a => `<button class="sm" data-go="${esc(a.id)}">${esc(a.lid)}</button>`).join('')}</div>` : ''}</div>`;
 }
-function show(a) {
-  cur = a;
-  try { if (location.hash.slice(1) !== a.id) history.replaceState(null, '', '#' + a.id); } catch (e) { /* not allowed in some previews */ }
-  recent = [a.id].concat(recent.filter(x => x !== a.id)).slice(0, 10); store.set('recent', recent);
-  const inPk = packet.includes(a.id);
-  const pages = [...new Set(a.cs.map(c => c[2]))].join(', ');
-  const r = rot[a.id] || 0;
-  $('view').innerHTML = `
+const notamUrl = (list) => 'https://www.notams.faa.gov/dinsQueryWeb/queryRetrievalMapAction.do?reportType=Raw&retrieveLocId=' + encodeURIComponent(list.map(a => a.id).join(' ')) + '&actionType=notamRetrievalByICAOs&submit=View+NOTAMs';
+function online() { return navigator.onLine !== false; }
+function aptHtml(a, n) {
+  const inPk = packet.includes(a.id), pages = [...new Set(a.cs.map(c => c[2]))].join(', '), r = rot[a.id] || 0;
+  return `<article class="aptc" id="apt-${esc(a.id)}">
   <div class="ahead"><h2>${esc(a.lid)}</h2><span class="ct">${esc(a.id !== a.lid ? a.id : '')}</span><span class="nm">${esc(title(a.name))}</span><span class="ct">${a.city ? esc(title(a.city)) + ', ' : ''}${esc(ST[a.st] || a.st)}</span>
-    <div class="act"><button class="sm" data-pk="${esc(a.id)}">${inPk ? '✓ In packet' : '+ Add to packet'}</button><button class="sm pri" data-pdf="${esc(a.id)}">Download PDF</button></div></div>
+    <div class="act">${online() ? `<a class="btn sm notam" target="_blank" rel="noopener" href="${notamUrl([a])}">NOTAMs ↗</a>` : ''}<button class="sm" data-pk="${esc(a.id)}">${inPk ? '✓ In packet' : '+ Add to packet'}</button><button class="sm pri" data-pdf="${esc(a.id)}">Download PDF</button></div></div>
+  ${summaryHtml(a)}
   <div class="grid">
-    <section class="pane" aria-label="Chart Supplement entry"><h3>Chart Supplement <span class="pg">p.${esc(pages)}</span></h3>
-      ${a.cs.map((c, i) => `<div class="sheet"><div data-cs="${i}" role="img" aria-label="Chart Supplement entry for ${esc(a.lid)}" style="aspect-ratio:${c[3]}/${c[4]}"></div></div>`).join('')}</section>
-    <section class="pane" aria-label="Airport diagram"><h3>Airport Diagram ${a.dg.length ? `<span class="pg">${esc(dgLab(a))}</span><span class="sp"></span><button class="sm" data-rot="${esc(a.id)}" title="Rotate 90°">⟳ Rotate</button>` : ''}</h3>
-      ${a.dg.length ? a.dg.map(d => `<div class="sheet dgs" data-big="${esc(R(d[0]))}"><img class="dgimg" src="${esc(R(d[0]))}" width="${d[2]}" height="${d[3]}" alt="FAA Airport Diagram ${esc(a.lid)}" data-r="${r}"></div>`).join('') : `<div class="nodg">No FAA Airport Diagram is published for ${esc(a.lid)}.<br>The airport sketch in the Chart Supplement entry shows the runway layout.</div>`}</section>
-  </div>`;
-  $('view').insertAdjacentHTML('beforeend', summaryHtml(a));
+    <section class="pane" aria-label="Chart Supplement entry ${esc(a.lid)}"><h3>Chart Supplement <span class="pg">p.${esc(pages)}</span></h3>
+      ${a.cs.map((c, i) => `<div class="sheet"><div data-cs="${n}:${i}" role="img" aria-label="Chart Supplement entry for ${esc(a.lid)}" style="aspect-ratio:${c[3]}/${c[4]}"></div></div>`).join('')}</section>
+    <section class="pane" aria-label="Airport diagram ${esc(a.lid)}"><h3>Airport Diagram ${a.dg.length ? `<span class="pg">${esc(dgLab(a))}</span><span class="sp"></span><button class="sm" data-rot="${esc(a.id)}" title="Rotate 90°">⟳ Rotate</button>` : ''}</h3>
+      ${a.dg.length ? a.dg.map(d => `<div class="sheet dgs" data-big="${esc(R(d[0]))}" data-apt="${esc(a.id)}"><img class="dgimg" src="${esc(R(d[0]))}" width="${d[2]}" height="${d[3]}" alt="FAA Airport Diagram ${esc(a.lid)}" data-r="${r}"></div>`).join('') : `<div class="nodg">No FAA Airport Diagram is published for ${esc(a.lid)}.<br>The airport sketch in the Chart Supplement entry shows the runway layout.</div>`}</section>
+  </div></article>`;
+}
+let curList = [];
+function show(x, keepScroll) {
+  const list = Array.isArray(x) ? x : [x]; if (!list.length || !list[0]) return;
+  curList = list; cur = list[0];
+  const key = list.map(a => a.id).join(',');
+  try { if (decodeURIComponent(location.hash.slice(1)) !== key) history.replaceState(null, '', '#' + key); } catch (e) { /* not allowed in some previews */ }
+  recent = list.map(a => a.id).concat(recent.filter(id => !list.some(a => a.id === id))).slice(0, 10); store.set('recent', recent);
+  const allIn = list.every(a => packet.includes(a.id));
+  const bar = list.length > 1 ? `<div class="multibar"><b>${list.length} airports</b>${list.map(a => `<a href="#apt-${esc(a.id)}" data-jump="${esc(a.id)}">${esc(a.lid)}</a>`).join('')}<span class="sp"></span>${online() ? `<a class="btn sm notam" target="_blank" rel="noopener" href="${notamUrl(list)}">NOTAMs (all) ↗</a>` : ''}<button class="sm" data-pkall="1">${allIn ? '✓ All in packet' : '+ Add all to packet'}</button><button class="sm pri" data-pdfall="1">Download PDF (${list.length})</button></div>` : '';
+  $('view').innerHTML = bar + list.map((a, n) => aptHtml(a, n)).join('');
   document.querySelectorAll('img.dgimg').forEach(rotImg);
-  document.querySelectorAll('[data-cs]').forEach(box => csCanvas(a.cs[+box.dataset.cs]).then(cv => { if (cur === a) { box.style.aspectRatio = ''; box.appendChild(cv); } }).catch(() => { box.textContent = 'Could not load — check your connection'; }));
-  window.scrollTo({ top: 0 });
+  document.querySelectorAll('[data-cs]').forEach(box => { const [n, i] = box.dataset.cs.split(':').map(Number), a = list[n]; csCanvas(a.cs[i]).then(cv => { if (curList === list) { box.style.aspectRatio = ''; box.appendChild(cv); } }).catch(() => { box.textContent = 'Could not load — check your connection'; }); });
+  if (!keepScroll) window.scrollTo({ top: 0 });
 }
 const FQN = { ATIS: 'ATIS', ASOS: 'ASOS', AWOS: 'AWOS', WX: 'Weather', CTAF: 'CTAF', TWR: 'Tower', GND: 'Ground', CLD: 'Clearance', UNIC: 'UNICOM', 'A/D': 'App/Dep', APP: 'Approach', DEP: 'Departure', RDO: 'FSS / RCO', OTHER: 'Other' };
 const FQO = ['ATIS', 'ASOS', 'AWOS', 'WX', 'CTAF', 'TWR', 'GND', 'CLD', 'UNIC', 'A/D', 'APP', 'DEP', 'RDO', 'OTHER'];
@@ -227,7 +255,7 @@ function summaryHtml(a) {
       <div><table class="tb"><thead><tr><th>Type</th><th>MHz</th><th></th></tr></thead><tbody>${fr || '<tr><td colspan="3" class="small">No frequencies listed.</td></tr>'}</tbody></table></div>
     </div>
     ${rm.length ? `<ul class="rmk">${rm.map(r => `<li>${r[0] ? `<b>${esc(r[0])}:</b> ` : ''}${esc(r[1])}</li>`).join('')}</ul>` : ''}
-    <p class="small" style="color:var(--mute);margin:10px 0 0">Extracted from the Chart Supplement text above — if anything differs, the Chart Supplement entry is authoritative.</p></section>`;
+    <p class="small" style="color:var(--mute);margin:10px 0 0">Extracted from the Chart Supplement entry below — if anything differs, the Chart Supplement entry is authoritative.</p></section>`;
 }
 function summaryText(a) {
   const n = a.info || {}, rp = new Set((n.rp || []).map(nrw));
@@ -250,16 +278,20 @@ function rotImg(img) {
   if (img.complete && img.naturalWidth) go(); else img.addEventListener('load', go, { once: true });
 }
 $('view').addEventListener('click', (e) => {
-  const t = e.target.closest('[data-go],[data-pk],[data-pdf],[data-rot],[data-big],[data-copy]'); if (!t) return;
+  const t = e.target.closest('[data-go],[data-pk],[data-pdf],[data-rot],[data-big],[data-copy],[data-pkall],[data-pdfall],[data-jump]'); if (!t) return;
+  if (t.dataset.jump) { e.preventDefault(); const el = document.getElementById('apt-' + t.dataset.jump); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (t.dataset.pkall) { const allIn = curList.every(a => packet.includes(a.id)); packet = allIn ? packet.filter(id => !curList.some(a => a.id === id)) : packet.concat(curList.map(a => a.id).filter(id => !packet.includes(id))); store.set('packet', packet); renderPacket(); show(curList, true); return; }
+  if (t.dataset.pdfall) { makePdf(curList.map(a => a.id)); return; }
   if (t.dataset.copy) { const txt = summaryText(byId(t.dataset.copy)); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied'), () => toast('Copy blocked')); return; }
   if (t.dataset.go) show(byId(t.dataset.go));
-  else if (t.dataset.pk) { togglePk(t.dataset.pk); show(cur); }
+  else if (t.dataset.pk) { togglePk(t.dataset.pk); show(curList, true); }
   else if (t.dataset.pdf) makePdf([t.dataset.pdf]);
-  else if (t.dataset.rot) { rot[t.dataset.rot] = ((rot[t.dataset.rot] || 0) + 90) % 360; store.set('rot', rot); show(cur); }
-  else if (t.dataset.big) openBig(cur, t.dataset.big);
+  else if (t.dataset.rot) { rot[t.dataset.rot] = ((rot[t.dataset.rot] || 0) + 90) % 360; store.set('rot', rot); show(curList, true); }
+  else if (t.dataset.big) openBig(byId(t.dataset.apt) || cur, t.dataset.big);
 });
-window.addEventListener('hashchange', () => { const a = byId(decodeURIComponent(location.hash.slice(1))); if (a && a !== cur) show(a); });
+window.addEventListener('hashchange', () => { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) {} if (h.startsWith('apt-')) return; const l = fromHash(h); if (l && l.map(a => a.id).join(',') !== curList.map(a => a.id).join(',')) show(l); });
 
+['online', 'offline'].forEach(ev => window.addEventListener(ev, () => { if (curList.length) show(curList, true); }));
 /* ---------- enlarge ---------- */
 let bigSrc = '', bigRot = 0;
 function openBig(a, src) { bigSrc = src; bigRot = rot[a.id] || 0; $('dlgT').textContent = `${a.lid} — Airport Diagram`; drawBig(); try { $('dlg').showModal(); } catch (e) { $('dlg').setAttribute('open', ''); } }
@@ -280,8 +312,8 @@ $('packet').addEventListener('click', (e) => {
   const t = e.target.closest('[data-go],[data-up],[data-rm],[data-clr],[data-all]'); if (!t) return;
   if (t.dataset.go) show(byId(t.dataset.go));
   else if (t.dataset.up) { const i = +t.dataset.up; [packet[i - 1], packet[i]] = [packet[i], packet[i - 1]]; store.set('packet', packet); renderPacket(); }
-  else if (t.dataset.rm) { togglePk(t.dataset.rm); if (cur) show(cur); }
-  else if (t.dataset.clr) { packet = []; store.set('packet', packet); renderPacket(); if (cur) show(cur); }
+  else if (t.dataset.rm) { togglePk(t.dataset.rm); if (curList.length) show(curList, true); }
+  else if (t.dataset.clr) { packet = []; store.set('packet', packet); renderPacket(); if (curList.length) show(curList, true); }
   else if (t.dataset.all) makePdf(packet.slice());
 });
 
