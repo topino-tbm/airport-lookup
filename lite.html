@@ -90,7 +90,14 @@ $('sug').addEventListener('mousedown', (e) => { const d = e.target.closest('[dat
 document.addEventListener('click', (e) => { if (!e.target.closest('.search')) $('sug').hidden = true; const g = e.target.closest('[data-go]'); if (g) show(byId(g.dataset.go)); });
 function pick(a) { $('q').value = ''; hits = []; $('sug').hidden = true; $('q').blur(); show(a); }
 function multi(q) { const t = String(q || '').split(/[\s,、，;\/]+/).map(x => x.trim()).filter(Boolean); if (t.length < 2) return null; const l = t.map(byId); return l.every(Boolean) ? [...new Map(l.map(a => [a.id, a])).values()] : null; }
-const notamUrl = (list) => 'https://www.notams.faa.gov/dinsQueryWeb/queryRetrievalMapAction.do?reportType=Raw&retrieveLocId=' + encodeURIComponent(list.map(a => a.id).join(' ')) + '&actionType=notamRetrievalByICAOs&submit=View+NOTAMs';
+const notamUrl = () => 'https://notams.aim.faa.gov/notamSearch/';
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-ids]'); if (!a) return;
+  const ids = a.dataset.ids;
+  try { navigator.clipboard.writeText(ids).then(() => note(`Copied "${ids}" — paste it into Location on the FAA NOTAM Search`), () => note(`Type "${ids}" into Location on the FAA NOTAM Search`)); } catch (err) { note(`Type "${ids}" into Location on the FAA NOTAM Search`); }
+});
+function note(t) { if (typeof toast === 'function') { toast(t, 5000); return; } let el = document.getElementById('nnote'); if (!el) { el = document.createElement('div'); el.id = 'nnote'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0d1117;color:#fff;padding:10px 16px;border-radius:10px;font-weight:650;font-size:14px;z-index:60;max-width:92vw'; document.body.appendChild(el); } el.textContent = t; el.style.display = 'block'; clearTimeout(note.h); note.h = setTimeout(() => { el.style.display = 'none'; }, 5000); }
+
 const online = () => navigator.onLine !== false;
 let curList = [];
 ['online', 'offline'].forEach(ev => window.addEventListener(ev, () => { if (curList.length) show(curList); }));
@@ -105,7 +112,7 @@ function renderEmpty() {
 function show(x) {
   const list = Array.isArray(x) ? x : [x]; if (!list.length || !list[0]) return; curList = list;
   recent = list.map(a => a.id).concat(recent.filter(id => !list.some(a => a.id === id))).slice(0, 10); store.set('recent', recent);
-  const bar = list.length > 1 ? `<div class="multibar"><b>${list.length} airports</b>${list.map(a => `<a href="#" data-jump="${esc(a.id)}">${esc(a.lid)}</a>`).join('')}<span style="flex:1"></span>${online() ? `<a class="btn notam" target="_blank" rel="noopener" href="${notamUrl(list)}">NOTAMs (all) ↗</a>` : ''}</div>` : '';
+  const bar = list.length > 1 ? `<div class="multibar"><b>${list.length} airports</b>${list.map(a => `<a href="#" data-jump="${esc(a.id)}">${esc(a.lid)}</a>`).join('')}<span style="flex:1"></span>${online() ? `<a class="btn notam" target="_blank" rel="noopener" data-ids="${esc(list.map(a => a.id).join(' '))}" href="${notamUrl(list)}">NOTAMs (all) ↗</a>` : ''}</div>` : '';
   $('view').innerHTML = bar + list.map(aptHtml).join('');
   window.scrollTo({ top: 0 });
 }
@@ -132,7 +139,7 @@ function aptHtml(a) {
     <div class="grid"><div><table><thead><tr><th>Runway</th><th>Length × Width</th><th>Surface</th><th>Traffic pattern</th></tr></thead><tbody>${rw || '<tr><td colspan="4" class="small">No runway data — see the Chart Supplement.</td></tr>'}</tbody></table></div>
     <div><table><thead><tr><th>Type</th><th>MHz</th><th></th></tr></thead><tbody>${fr || '<tr><td colspan="3" class="small">No frequencies listed.</td></tr>'}</tbody></table></div></div>
     ${rm.length ? `<ul class="rmk">${rm.map(r => `<li>${r[0] ? `<b>${esc(r[0])}:</b> ` : ''}${esc(r[1])}</li>`).join('')}</ul>` : ''}
-    <div class="links" style="margin-top:14px">${online() ? `<a class="btn notam" target="_blank" rel="noopener" href="${notamUrl([a])}">NOTAMs ↗</a>` : ''}${csl}${dgl || '<span class="small" style="align-self:center">No FAA Airport Diagram for this airport — see the sketch in the Chart Supplement.</span>'}</div></article>`;
+    <div class="links" style="margin-top:14px">${online() ? `<a class="btn notam" target="_blank" rel="noopener" data-ids="${esc(a.id)}" href="${notamUrl([a])}">NOTAMs ↗</a>` : ''}${csl}${dgl || '<span class="small" style="align-self:center">No FAA Airport Diagram for this airport — see the sketch in the Chart Supplement.</span>'}</div></article>`;
 }
 renderEmpty();
 }

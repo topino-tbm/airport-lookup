@@ -196,13 +196,20 @@ function renderEmpty() {
   const rc = recent.map(byId).filter(Boolean);
   $('view').innerHTML = `<div class="empty"><p><b>Search an airport</b> — or several at once, separated by commas (e.g. <b>KMHR, KMOD</b>).</p>${rc.length ? `<p class="small">Recent</p><div class="recent">${rc.map(a => `<button class="sm" data-go="${esc(a.id)}">${esc(a.lid)}</button>`).join('')}</div>` : ''}</div>`;
 }
-const notamUrl = (list) => 'https://www.notams.faa.gov/dinsQueryWeb/queryRetrievalMapAction.do?reportType=Raw&retrieveLocId=' + encodeURIComponent(list.map(a => a.id).join(' ')) + '&actionType=notamRetrievalByICAOs&submit=View+NOTAMs';
+const notamUrl = () => 'https://notams.aim.faa.gov/notamSearch/';
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-ids]'); if (!a) return;
+  const ids = a.dataset.ids;
+  try { navigator.clipboard.writeText(ids).then(() => note(`Copied "${ids}" — paste it into Location on the FAA NOTAM Search`), () => note(`Type "${ids}" into Location on the FAA NOTAM Search`)); } catch (err) { note(`Type "${ids}" into Location on the FAA NOTAM Search`); }
+});
+function note(t) { if (typeof toast === 'function') { toast(t, 5000); return; } let el = document.getElementById('nnote'); if (!el) { el = document.createElement('div'); el.id = 'nnote'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0d1117;color:#fff;padding:10px 16px;border-radius:10px;font-weight:650;font-size:14px;z-index:60;max-width:92vw'; document.body.appendChild(el); } el.textContent = t; el.style.display = 'block'; clearTimeout(note.h); note.h = setTimeout(() => { el.style.display = 'none'; }, 5000); }
+
 function online() { return navigator.onLine !== false; }
 function aptHtml(a, n) {
   const inPk = packet.includes(a.id), pages = [...new Set(a.cs.map(c => c[2]))].join(', '), r = rot[a.id] || 0;
   return `<article class="aptc" id="apt-${esc(a.id)}">
   <div class="ahead"><h2>${esc(a.lid)}</h2><span class="ct">${esc(a.id !== a.lid ? a.id : '')}</span><span class="nm">${esc(title(a.name))}</span><span class="ct">${a.city ? esc(title(a.city)) + ', ' : ''}${esc(ST[a.st] || a.st)}</span>
-    <div class="act">${online() ? `<a class="btn sm notam" target="_blank" rel="noopener" href="${notamUrl([a])}">NOTAMs ↗</a>` : ''}<button class="sm" data-pk="${esc(a.id)}">${inPk ? '✓ In packet' : '+ Add to packet'}</button><button class="sm pri" data-pdf="${esc(a.id)}">Download PDF</button></div></div>
+    <div class="act">${online() ? `<a class="btn sm notam" target="_blank" rel="noopener" data-ids="${esc(a.id)}" href="${notamUrl([a])}">NOTAMs ↗</a>` : ''}<button class="sm" data-pk="${esc(a.id)}">${inPk ? '✓ In packet' : '+ Add to packet'}</button><button class="sm pri" data-pdf="${esc(a.id)}">Download PDF</button></div></div>
   ${summaryHtml(a)}
   <div class="grid">
     <section class="pane" aria-label="Chart Supplement entry ${esc(a.lid)}"><h3>Chart Supplement <span class="pg">p.${esc(pages)}</span></h3>
@@ -219,7 +226,7 @@ function show(x, keepScroll) {
   try { if (decodeURIComponent(location.hash.slice(1)) !== key) history.replaceState(null, '', '#' + key); } catch (e) { /* not allowed in some previews */ }
   recent = list.map(a => a.id).concat(recent.filter(id => !list.some(a => a.id === id))).slice(0, 10); store.set('recent', recent);
   const allIn = list.every(a => packet.includes(a.id));
-  const bar = list.length > 1 ? `<div class="multibar"><b>${list.length} airports</b>${list.map(a => `<a href="#apt-${esc(a.id)}" data-jump="${esc(a.id)}">${esc(a.lid)}</a>`).join('')}<span class="sp"></span>${online() ? `<a class="btn sm notam" target="_blank" rel="noopener" href="${notamUrl(list)}">NOTAMs (all) ↗</a>` : ''}<button class="sm" data-pkall="1">${allIn ? '✓ All in packet' : '+ Add all to packet'}</button><button class="sm pri" data-pdfall="1">Download PDF (${list.length})</button></div>` : '';
+  const bar = list.length > 1 ? `<div class="multibar"><b>${list.length} airports</b>${list.map(a => `<a href="#apt-${esc(a.id)}" data-jump="${esc(a.id)}">${esc(a.lid)}</a>`).join('')}<span class="sp"></span>${online() ? `<a class="btn sm notam" target="_blank" rel="noopener" data-ids="${esc(list.map(a => a.id).join(' '))}" href="${notamUrl(list)}">NOTAMs (all) ↗</a>` : ''}<button class="sm" data-pkall="1">${allIn ? '✓ All in packet' : '+ Add all to packet'}</button><button class="sm pri" data-pdfall="1">Download PDF (${list.length})</button></div>` : '';
   $('view').innerHTML = bar + list.map((a, n) => aptHtml(a, n)).join('');
   document.querySelectorAll('img.dgimg').forEach(rotImg);
   document.querySelectorAll('[data-cs]').forEach(box => { const [n, i] = box.dataset.cs.split(':').map(Number), a = list[n]; csCanvas(a.cs[i]).then(cv => { if (curList === list) { box.style.aspectRatio = ''; box.appendChild(cv); } }).catch(() => { box.textContent = 'Could not load — check your connection'; }); });
