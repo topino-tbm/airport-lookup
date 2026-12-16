@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airport Lookup</title>
+<script>window.__EMBED = window.__EMBED || null;</script>
+<!--JSPDF--><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script><!--/JSPDF-->
+<meta name="claude:search" content="Airport Lookup — search an airport by identifier, name or city and instantly see its Chart Supplement entry and FAA Airport Diagram from the Southwest U.S. Chart Supplement, then download them as a PDF. Add several airports to a packet for a cross-country flight and export one combined PDF.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1216);--panel:light-dark(#f3f5f8,#171c22);--card:light-dark(#fff,#1b2129);--line:light-dark(#dde2e8,#2a323c);--ink:light-dark(#0d1117,#eef1f5);--mute:light-dark(#5d6673,#9aa4b0);--acc:light-dark(#0b4f9c,#6aa8ff);--acc2:light-dark(#e3eefb,#1a2a40);--mag:light-dark(#c2185b,#ff6fa5);--warn:light-dark(#8a5a00,#ffc94d);--warnbg:light-dark(#fff5da,#2b2412);--err:light-dark(#c62828,#ff7a73);--errbg:light-dark(#fdecea,#331a19)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.15}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;min-height:44px;font-weight:650}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.sm{min-height:34px;padding:4px 10px;font-size:14px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1200px;margin:0 auto;padding:16px}
+header.top{border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+header.top .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-block:10px}
+.brand{font-weight:800;font-size:19px;letter-spacing:.01em}
+.brand span{color:var(--acc)}
+.ed{font-size:12px;color:var(--mute)}
+.search{position:relative;flex:1 1 320px}
+.search input{width:100%;font-size:18px;padding:11px 14px 11px 40px;border:2px solid var(--line);border-radius:12px;background:var(--card);text-transform:uppercase}
+.search input::placeholder{text-transform:none}
+.search input:focus{border-color:var(--acc);outline:none}
+.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);opacity:.5}
+.sug{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);max-height:60vh;overflow:auto;z-index:20}
+.sug[hidden]{display:none}
+.sug div{padding:9px 14px;display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:baseline;cursor:pointer}
+.sug div.on,.sug div:hover{background:var(--acc2)}
+.sug b{font-weight:800;color:var(--acc)}
+.sug small{color:var(--mute)}
+.chipst{font-size:11px;font-weight:800;color:var(--mute);border:1px solid var(--line);border-radius:5px;padding:0 5px}
+.banner{border-radius:10px;padding:9px 12px;font-size:14px;margin:12px 0;background:var(--warnbg);color:var(--warn)}
+.banner.e{background:var(--errbg);color:var(--err);font-weight:650}
+.packet{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--panel);border-radius:12px;padding:10px 12px;margin-bottom:14px}
+.packet .lbl{font-weight:800;font-size:14px;margin-inline-end:4px}
+.pk{display:inline-flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:2px 4px 2px 10px;font-weight:750;font-size:14px}
+.pk button{min-height:26px;padding:0 7px;border:none;background:transparent;font-size:14px;color:var(--mute)}
+.pk .mv{font-size:12px}
+.packet .sp{flex:1}
+.packet[hidden]{display:none}
+.empty{color:var(--mute);text-align:center;padding:48px 12px}
+.empty b{color:var(--ink)}
+.recent{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.ahead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin:6px 0 14px}
+.ahead h2{font-size:30px;font-weight:850;letter-spacing:.01em}
+.ahead .nm{font-size:17px;font-weight:650}
+.ahead .ct{color:var(--mute);font-size:14px}
+.ahead .act{margin-inline-start:auto;display:flex;gap:8px;flex-wrap:wrap}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){.grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}}
+.pane{background:var(--panel);border-radius:14px;padding:10px}
+.pane h3{font-size:14px;font-weight:800;display:flex;align-items:center;gap:8px;margin:2px 4px 8px}
+.pane h3 .pg{font-weight:600;color:var(--mute);font-size:12px}
+.pane h3 .sp{flex:1}
+.sheet{background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.sheet img,.sheet canvas{display:block;width:100%;height:auto}
+.sheet + .sheet{margin-top:8px}
+.sheet.dgs{cursor:zoom-in}
+.nodg{color:var(--mute);font-size:14px;padding:24px 12px;text-align:center;background:var(--card);border-radius:8px}
+dialog{border:none;border-radius:14px;padding:12px;background:var(--bg);color:var(--ink);width:min(1100px,98vw);max-height:96vh}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog .bar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+dialog .bar h2{flex:1;font-size:17px}
+dialog .big{overflow:auto;max-height:84vh;background:#fff;border-radius:8px}
+dialog .big img,dialog .big canvas{display:block;width:100%;height:auto}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:650;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60;max-width:92vw}
+#toast.on{opacity:1}
+.foot{font-size:12px;color:var(--mute);margin:24px 0 8px}
+.sum{background:var(--panel);border-radius:14px;padding:14px;margin-top:16px}
+.sum h3{font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.sum h3 .sp{flex:1}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.kv>div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.kv .k{font-size:12px;color:var(--mute);font-weight:700}
+.kv .v{font-size:22px;font-weight:800;line-height:1.2}
+.kv .v small{font-size:13px;color:var(--mute);font-weight:600}
+.kv .s{font-size:12px;color:var(--mute)}
+.sgrid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.sgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.tb{width:100%;border-collapse:collapse;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tb th,.tb td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.tb th{font-size:12px;color:var(--mute);background:var(--panel)}
+.tb td.f{font-weight:800;font-size:16px;color:var(--acc);white-space:nowrap}
+.tb tr.wx td.f{color:var(--mag)}
+.tb td.t{font-weight:700;font-size:12px;color:var(--mute);white-space:nowrap}
+.tfc{display:inline-block;font-size:12px;font-weight:800;border-radius:99px;padding:1px 8px;border:1px solid var(--line)}
+.tfc.r{background:var(--mag);border-color:var(--mag);color:#fff}
+.rmk{font-size:14px;margin:12px 0 0;padding-left:18px}
+.rmk li{margin-bottom:4px}
+.rmk b{font-size:12px}
+@media(max-width:600px){.ahead h2{font-size:24px}.ahead .act{margin-inline-start:0;width:100%}.ahead .act button{flex:1}header.top{position:static}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div><div class="brand">Airport <span>Lookup</span></div><div class="ed" id="ed"></div></div>
+  <div class="search">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="ID, name or city — e.g. MHR, Mather, Sacramento" aria-label="Search airport" aria-controls="sug" aria-autocomplete="list">
+    <div class="sug" id="sug" role="listbox" hidden></div>
+  </div>
+</div></header>
+<main class="wrap">
+  <div id="banner"></div>
+  <div class="packet" id="packet" hidden></div>
+  <div id="view"></div>
+  <p class="foot">Source: FAA Chart Supplement — Southwest U.S. (pages shown as published). FAA Airport Diagrams are published for selected towered airports only. Always check the current edition, NOTAMs and ATIS. Not a substitute for an official briefing.</p>
+</main>
+<dialog id="dlg"><div class="bar"><h2 id="dlgT"></h2><button class="sm" id="dlgR">Rotate 90°</button><button class="sm" id="dlgX">Close</button></div><div class="big" id="dlgB"></div></dialog>
+<div id="toast" role="status"></div>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get(k, d) { try { const v = localStorage.getItem('apl.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('apl.' + k, JSON.stringify(v)); } catch (e) {} } };
+const toast = (t, ms) => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove('on'), ms || 2200); };
+const ST = { CA: 'California', NV: 'Nevada', AZ: 'Arizona', UT: 'Utah', CO: 'Colorado', NM: 'New Mexico' };
+let IDX = null, APTS = [], cur = null;
+let DL = null; try { if (window.claude && window.claude.use) window.claude.use('downloads').then(x => { DL = x; }).catch(() => {}); } catch (e) {}
+const R = (p) => (window.__EMBED && window.__EMBED[p]) || p;
+const SPR = new Map();
+function sprite(name) { if (!SPR.has(name)) SPR.set(name, new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => { SPR.delete(name); rej(new Error('load ' + name)); }; i.src = R(name); })); return SPR.get(name); }
+// c = [sprite, y, page, w, h] -> canvas with that region
+async function csCanvas(c) { const im = await sprite(c[0]); const cv = document.createElement('canvas'); cv.width = c[3]; cv.height = c[4]; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, c[1], c[3], c[4], 0, 0, c[3], c[4]); return cv; }
+let packet = store.get('packet', []), recent = store.get('recent', []), rot = store.get('rot', {});
+const norm = (s) => String(s || '').toUpperCase().replace(/[–—-]/g, ' ').replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+const title = (s) => String(s || '').toLowerCase().replace(/(^|[\s(/–-])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(Intl|Rgnl|Muni|Fld|Co|Aaf|Afb|Mcas|Nas|Naws|Sfb|Lz)\b/gi, w => w.toUpperCase());
+function byId(id) { id = norm(id); return APTS.find(a => a.id === id) || APTS.find(a => a.lid === id) || (id.length === 3 ? APTS.find(a => a.id === 'K' + id) : null); }
+
+(window.__INDEX ? Promise.resolve(window.__INDEX) : fetch('index.json').then(r => r.json())).then(j => {
+  IDX = j;
+  APTS = j.apts.map(([id, lid, name, city, st, cs, dg, info]) => ({ id, lid, name, city, st, cs, dg, info, key: norm(`${id} ${lid} ${name} ${city}`) }));
+  $('ed').textContent = `Chart Supplement ${j.vol} · ${fmtD(j.eff)} – ${fmtD(j.exp)} · ${APTS.length} airports`;
+  const today = new Date().toLocaleDateString('en-CA');
+  $('banner').innerHTML = today >= j.exp ? `<div class="banner e">This Chart Supplement edition expired on ${fmtD(j.exp)}. Use the current edition.</div>` : today < j.eff ? `<div class="banner e">This edition is not effective until ${fmtD(j.eff)}.</div>` : '';
+  let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
+  renderPacket();
+  if (h && byId(h)) show(byId(h)); else renderEmpty();
+}).catch(() => { $('view').innerHTML = '<p class="empty">Could not load the airport index.</p>'; });
+function dgLab(a) { const v = [...new Set(a.dg.map(d => d[1]))]; return v.map(x => typeof x === 'number' ? 'p.' + x : x).join(', '); }
+function fmtD(s) { const d = new Date(s + 'T12:00:00'); return d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }); }
+
+/* ---------- search ---------- */
+let sel = 0, hits = [];
+function search(q) {
+  q = norm(q); if (!q) return [];
+  const sc = (a) => a.id === q || a.lid === q || a.id === 'K' + q ? 0 : a.lid.startsWith(q) || a.id.startsWith(q) ? 1 : norm(a.name).startsWith(q) || norm(a.city).startsWith(q) ? 2 : q.split(' ').every(w => a.key.includes(w)) ? 3 : 9;
+  return APTS.map(a => [sc(a), a]).filter(x => x[0] < 9).sort((x, y) => x[0] - y[0] || x[1].lid.localeCompare(y[1].lid)).slice(0, 12).map(x => x[1]);
+}
+function drawSug() {
+  const box = $('sug');
+  if (!hits.length) { box.hidden = true; return; }
+  box.innerHTML = hits.map((a, i) => `<div role="option" id="s${i}" class="${i === sel ? 'on' : ''}" data-i="${i}" aria-selected="${i === sel}"><b>${esc(a.lid)}</b><span>${esc(title(a.name))}${a.city ? ` <small>· ${esc(title(a.city))}</small>` : ''}</span><span>${a.dg.length ? '<span class="chipst" title="Airport Diagram available">AD</span> ' : ''}<span class="chipst">${a.st}</span></span></div>`).join('');
+  box.hidden = false; $('q').setAttribute('aria-activedescendant', 's' + sel);
+}
+$('q').addEventListener('input', () => { if (!IDX) return; hits = search($('q').value); sel = 0; drawSug(); });
+$('q').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, hits.length - 1); drawSug(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); drawSug(); e.preventDefault(); }
+  else if (e.key === 'Enter') { const a = hits[sel] || byId($('q').value); if (a) pick(a); else toast('No airport found'); e.preventDefault(); }
+  else if (e.key === 'Escape') { $('sug').hidden = true; }
+});
+$('sug').addEventListener('mousedown', (e) => { const d = e.target.closest('[data-i]'); if (d) { e.preventDefault(); pick(hits[+d.dataset.i]); } });
+document.addEventListener('click', (e) => { if (!e.target.closest('.search')) $('sug').hidden = true; });
+function pick(a) { $('q').value = ''; hits = []; $('sug').hidden = true; $('q').blur(); show(a); }
+
+/* ---------- view ---------- */
+function renderEmpty() {
+  const rc = recent.map(byId).filter(Boolean);
+  $('view').innerHTML = `<div class="empty"><p><b>Search an airport</b> to see its Chart Supplement entry and Airport Diagram.</p>${rc.length ? `<p class="small">Recent</p><div class="recent">${rc.map(a => `<button class="sm" data-go="${esc(a.id)}">${esc(a.lid)}</button>`).join('')}</div>` : ''}</div>`;
+}
+function show(a) {
+  cur = a;
+  try { if (location.hash.slice(1) !== a.id) history.replaceState(null, '', '#' + a.id); } catch (e) { /* not allowed in some previews */ }
+  recent = [a.id].concat(recent.filter(x => x !== a.id)).slice(0, 10); store.set('recent', recent);
+  const inPk = packet.includes(a.id);
+  const pages = [...new Set(a.cs.map(c => c[2]))].join(', ');
+  const r = rot[a.id] || 0;
+  $('view').innerHTML = `
+  <div class="ahead"><h2>${esc(a.lid)}</h2><span class="ct">${esc(a.id !== a.lid ? a.id : '')}</span><span class="nm">${esc(title(a.name))}</span><span class="ct">${a.city ? esc(title(a.city)) + ', ' : ''}${esc(ST[a.st] || a.st)}</span>
+    <div class="act"><button class="sm" data-pk="${esc(a.id)}">${inPk ? '✓ In packet' : '+ Add to packet'}</button><button class="sm pri" data-pdf="${esc(a.id)}">Download PDF</button></div></div>
+  <div class="grid">
+    <section class="pane" aria-label="Chart Supplement entry"><h3>Chart Supplement <span class="pg">p.${esc(pages)}</span></h3>
+      ${a.cs.map((c, i) => `<div class="sheet"><div data-cs="${i}" role="img" aria-label="Chart Supplement entry for ${esc(a.lid)}" style="aspect-ratio:${c[3]}/${c[4]}"></div></div>`).join('')}</section>
+    <section class="pane" aria-label="Airport diagram"><h3>Airport Diagram ${a.dg.length ? `<span class="pg">${esc(dgLab(a))}</span><span class="sp"></span><button class="sm" data-rot="${esc(a.id)}" title="Rotate 90°">⟳ Rotate</button>` : ''}</h3>
+      ${a.dg.length ? a.dg.map(d => `<div class="sheet dgs" data-big="${esc(R(d[0]))}"><img class="dgimg" src="${esc(R(d[0]))}" width="${d[2]}" height="${d[3]}" alt="FAA Airport Diagram ${esc(a.lid)}" data-r="${r}"></div>`).join('') : `<div class="nodg">No FAA Airport Diagram is published for ${esc(a.lid)}.<br>The airport sketch in the Chart Supplement entry shows the runway layout.</div>`}</section>
+  </div>`;
+  $('view').insertAdjacentHTML('beforeend', summaryHtml(a));
+  document.querySelectorAll('img.dgimg').forEach(rotImg);
+  document.querySelectorAll('[data-cs]').forEach(box => csCanvas(a.cs[+box.dataset.cs]).then(cv => { if (cur === a) { box.style.aspectRatio = ''; box.appendChild(cv); } }).catch(() => { box.textContent = 'Could not load — check your connection'; }));
+  window.scrollTo({ top: 0 });
+}
+const FQN = { ATIS: 'ATIS', ASOS: 'ASOS', AWOS: 'AWOS', WX: 'Weather', CTAF: 'CTAF', TWR: 'Tower', GND: 'Ground', CLD: 'Clearance', UNIC: 'UNICOM', 'A/D': 'App/Dep', APP: 'Approach', DEP: 'Departure', RDO: 'FSS / RCO', OTHER: 'Other' };
+const FQO = ['ATIS', 'ASOS', 'AWOS', 'WX', 'CTAF', 'TWR', 'GND', 'CLD', 'UNIC', 'A/D', 'APP', 'DEP', 'RDO', 'OTHER'];
+const mhz = (m) => { let t = Number(m).toFixed(3); while (/\.\d*0$/.test(t) && !/\.\d$/.test(t)) t = t.slice(0, -1); return t; };
+const nrw = (x) => String(x).replace(/^0(?=\d)/, '');
+function summaryHtml(a) {
+  const n = a.info || {};
+  const fq = (n.f || []).slice().sort((x, y) => FQO.indexOf(x[0]) - FQO.indexOf(y[0]));
+  const twr = fq.find(f => f[0] === 'TWR'), ctaf = fq.find(f => f[0] === 'CTAF'), wx = fq.filter(f => ['ATIS', 'ASOS', 'AWOS', 'WX'].includes(f[0]));
+  const rp = new Set((n.rp || []).map(nrw));
+  const hrs = twr && (twr[1].match(/\(([^)]*Z[^)]*)\)/) || [])[1];
+  const tpa = n.t != null ? `${n.t}<small> ft${n.a ? ` (${n.a} AGL)` : ''}</small>` : n.e != null ? `${n.e + 1000}<small> ft (std)</small>` : '—';
+  const kv = [
+    ['Field Elev', n.e != null ? `${n.e}<small> ft</small>` : '—', ''],
+    ['TPA', tpa, n.t != null ? (n.ts ? 'see remarks' : 'Chart Supplement') : 'not published · 1000 AGL'],
+    ['Weather', wx.length ? mhz(wx[0][2]) : '—', wx.length ? esc(wx[0][0]) : ''],
+    [twr ? 'Tower' : 'CTAF', twr ? mhz(twr[2]) : ctaf ? mhz(ctaf[2]) : '—', twr ? esc(hrs || 'towered') + (ctaf ? ` · CTAF ${mhz(ctaf[2])} when closed` : '') : 'non-towered'],
+  ];
+  const rw = (n.r || []).map(r => `<tr><td><b>${esc(r[0])}–${esc(r[1])}</b></td><td>${r[2].toLocaleString()} × ${r[3]}</td><td>${esc(r[4])}${r[5] ? ' · ' + esc(r[5]) : ''}</td><td>${[r[0], r[1]].map(e => `<span class="tfc ${rp.has(nrw(e)) ? 'r' : ''}">${esc(e)} ${rp.has(nrw(e)) ? 'Right' : 'Left'}</span>`).join(' ')}</td></tr>`).join('');
+  const fr = fq.map(f => `<tr class="${['ATIS', 'ASOS', 'AWOS', 'WX'].includes(f[0]) ? 'wx' : ''}"><td class="t">${esc(FQN[f[0]] || f[0])}</td><td class="f">${mhz(f[2])}</td><td class="small">${esc(f[1])}</td></tr>`).join('');
+  const rm = [];
+  if (n.as) rm.push(['AIRSPACE', n.as]);
+  if (n.tt) rm.push(['TPA', n.tt]);
+  (n.rm || []).forEach(x => { const m = x.match(/^([A-Z ]+):\s*/); rm.push(m ? [m[1], x.slice(m[0].length)] : ['', x]); });
+  return `<section class="sum" aria-label="Airport summary"><h3>Summary — ${esc(a.lid)}<span class="sp"></span><button class="sm" data-copy="${esc(a.id)}">Copy</button></h3>
+    <div class="kv">${kv.map(k => `<div><div class="k">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join('')}</div>
+    <div class="sgrid">
+      <div><table class="tb"><thead><tr><th>Runway</th><th>Length × Width</th><th>Surface</th><th>Traffic pattern</th></tr></thead><tbody>${rw || '<tr><td colspan="4" class="small">No runway data — see the Chart Supplement entry.</td></tr>'}</tbody></table></div>
+      <div><table class="tb"><thead><tr><th>Type</th><th>MHz</th><th></th></tr></thead><tbody>${fr || '<tr><td colspan="3" class="small">No frequencies listed.</td></tr>'}</tbody></table></div>
+    </div>
+    ${rm.length ? `<ul class="rmk">${rm.map(r => `<li>${r[0] ? `<b>${esc(r[0])}:</b> ` : ''}${esc(r[1])}</li>`).join('')}</ul>` : ''}
+    <p class="small" style="color:var(--mute);margin:10px 0 0">Extracted from the Chart Supplement text above — if anything differs, the Chart Supplement entry is authoritative.</p></section>`;
+}
+function summaryText(a) {
+  const n = a.info || {}, rp = new Set((n.rp || []).map(nrw));
+  const L = [`${a.lid} ${title(a.name)}`, `Elev ${n.e ?? '—'} ft · TPA ${n.t ?? (n.e != null ? n.e + 1000 + ' (std)' : '—')} ft`];
+  (n.r || []).forEach(r => L.push(`RWY ${r[0]}-${r[1]} ${r[2]}x${r[3]} ${r[4]} · ${r[0]} ${rp.has(nrw(r[0])) ? 'RT' : 'LT'} / ${r[1]} ${rp.has(nrw(r[1])) ? 'RT' : 'LT'}`));
+  (n.f || []).slice().sort((x, y) => FQO.indexOf(x[0]) - FQO.indexOf(y[0])).forEach(f => L.push(`${FQN[f[0]] || f[0]} ${mhz(f[2])}`));
+  if (n.as) L.push('Airspace: ' + n.as);
+  return L.join('\n');
+}
+function rotCanvas(img, deg) {
+  const c = document.createElement('canvas'), q = deg % 180 !== 0;
+  c.width = q ? img.naturalHeight : img.naturalWidth; c.height = q ? img.naturalWidth : img.naturalHeight;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.translate(c.width / 2, c.height / 2); g.rotate(deg * Math.PI / 180); g.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+  return c;
+}
+function rotImg(img) {
+  const deg = +img.dataset.r || 0; if (!deg) return;
+  const go = () => { const c = rotCanvas(img, deg); c.setAttribute('role', 'img'); c.setAttribute('aria-label', img.alt); img.replaceWith(c); };
+  if (img.complete && img.naturalWidth) go(); else img.addEventListener('load', go, { once: true });
+}
+$('view').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-go],[data-pk],[data-pdf],[data-rot],[data-big],[data-copy]'); if (!t) return;
+  if (t.dataset.copy) { const txt = summaryText(byId(t.dataset.copy)); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied'), () => toast('Copy blocked')); return; }
+  if (t.dataset.go) show(byId(t.dataset.go));
+  else if (t.dataset.pk) { togglePk(t.dataset.pk); show(cur); }
+  else if (t.dataset.pdf) makePdf([t.dataset.pdf]);
+  else if (t.dataset.rot) { rot[t.dataset.rot] = ((rot[t.dataset.rot] || 0) + 90) % 360; store.set('rot', rot); show(cur); }
+  else if (t.dataset.big) openBig(cur, t.dataset.big);
+});
+window.addEventListener('hashchange', () => { const a = byId(decodeURIComponent(location.hash.slice(1))); if (a && a !== cur) show(a); });
+
+/* ---------- enlarge ---------- */
+let bigSrc = '', bigRot = 0;
+function openBig(a, src) { bigSrc = src; bigRot = rot[a.id] || 0; $('dlgT').textContent = `${a.lid} — Airport Diagram`; drawBig(); try { $('dlg').showModal(); } catch (e) { $('dlg').setAttribute('open', ''); } }
+function drawBig() { const img = new Image(); img.alt = 'Airport diagram'; img.onload = () => { $('dlgB').innerHTML = ''; $('dlgB').appendChild(bigRot ? rotCanvas(img, bigRot) : img); }; img.src = bigSrc; }
+$('dlgR').onclick = () => { bigRot = (bigRot + 90) % 360; drawBig(); };
+$('dlgX').onclick = () => { try { $('dlg').close(); } catch (e) { $('dlg').removeAttribute('open'); } };
+
+/* ---------- packet ---------- */
+function togglePk(id) { packet = packet.includes(id) ? packet.filter(x => x !== id) : packet.concat(id); store.set('packet', packet); renderPacket(); }
+function renderPacket() {
+  const el = $('packet');
+  const ps = packet.map(byId).filter(Boolean);
+  if (!ps.length) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `<span class="lbl">Packet</span>${ps.map((a, i) => `<span class="pk"><span data-go="${esc(a.id)}" style="cursor:pointer">${esc(a.lid)}</span>${i ? `<button class="mv" data-up="${i}" aria-label="Move ${esc(a.lid)} earlier">◀</button>` : ''}<button data-rm="${esc(a.id)}" aria-label="Remove ${esc(a.lid)}">✕</button></span>`).join('')}<span class="sp"></span><button class="sm" data-clr="1">Clear</button><button class="sm pri" data-all="1">Download PDF (${ps.length})</button>`;
+}
+$('packet').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-go],[data-up],[data-rm],[data-clr],[data-all]'); if (!t) return;
+  if (t.dataset.go) show(byId(t.dataset.go));
+  else if (t.dataset.up) { const i = +t.dataset.up; [packet[i - 1], packet[i]] = [packet[i], packet[i - 1]]; store.set('packet', packet); renderPacket(); }
+  else if (t.dataset.rm) { togglePk(t.dataset.rm); if (cur) show(cur); }
+  else if (t.dataset.clr) { packet = []; store.set('packet', packet); renderPacket(); if (cur) show(cur); }
+  else if (t.dataset.all) makePdf(packet.slice());
+});
+
+/* ---------- PDF ---------- */
+const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+function toJpeg(img, deg) { const c = rotCanvas(img, deg || 0); return { url: c.toDataURL('image/jpeg', 0.85), w: c.width, h: c.height }; }
+async function makePdf(ids) {
+  const list = ids.map(byId).filter(Boolean); if (!list.length) return;
+  if (!window.jspdf) { toast('PDF library could not load — check your connection', 3500); return; }
+  toast('Building PDF…', 8000);
+  try {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'pt', format: 'letter', compress: true });
+    const PW = 612, PH = 792, M = 36, CW = PW - 2 * M;
+    let first = true;
+    const head = (a, sub) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(`${a.lid}  ${title(a.name)}`.slice(0, 38), M, M - 8); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(110); doc.text(`${sub} · Chart Supplement ${IDX.vol} ${fmtD(IDX.eff)} – ${fmtD(IDX.exp)}`, PW - M, M - 8, { align: 'right' }); doc.setTextColor(0); };
+    for (const a of list) {
+      if (!first) doc.addPage(); first = false;
+      head(a, 'Chart Supplement p.' + [...new Set(a.cs.map(c => c[2]))].join(', '));
+      let y = M + 4;
+      for (const c of a.cs) {
+        const cv = await csCanvas(c), j = { url: cv.toDataURL('image/jpeg', 0.85), w: cv.width, h: cv.height };
+        const w = CW, h = j.h * w / j.w;
+        if (y + h > PH - M && y > M + 10) { doc.addPage(); head(a, 'Chart Supplement (cont.)'); y = M + 4; }
+        doc.addImage(j.url, 'JPEG', M + (CW - w) / 2, y, w, h, undefined, 'FAST'); y += h + 6;
+      }
+      for (const d of a.dg) {
+        const j = toJpeg(await loadImg(R(d[0])), rot[a.id] || 0);
+        doc.addPage(); head(a, 'Airport Diagram · ' + (typeof d[1] === 'number' ? 'p.' + d[1] : d[1]));
+        const sc = Math.min(CW / j.w, (PH - 2 * M - 4) / j.h), w = j.w * sc, h = j.h * sc;
+        doc.addImage(j.url, 'JPEG', M + (CW - w) / 2, M + 4, w, h, undefined, 'FAST');
+      }
+    }
+    const name = `${list.map(a => a.lid).join('_')}_CS_${IDX.eff}.pdf`;
+    if (DL) {
+      try { await DL.save({ filename: name, data: doc.output('blob') }); toast('PDF saved: ' + name, 3000); }
+      catch (err) {
+        const c = err && err.code;
+        if (c === 'declined') toast('Download cancelled', 2500);
+        else if (c === 'rate_limited') toast('Please wait a moment and try again', 3000);
+        else if (c === 'host_unavailable') toast('This app cannot save files — open the page in a browser to save the PDF', 4500);
+        else { doc.save(name); toast('PDF downloaded: ' + name, 3000); }
+      }
+    } else { doc.save(name); toast('PDF downloaded: ' + name, 3000); }
+  } catch (err) { toast('PDF failed: ' + (err && err.message || err), 4000); }
+}
+}
+</script>
+</body>
+</html>
